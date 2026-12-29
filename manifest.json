@@ -9,13 +9,13 @@
   "orientation": "portrait-primary",
   "icons": [
     {
-      "src": "./",
+      "src": "./IMG_b239be05-8ca7-435f-ac15-77ec8644e345.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "./icon-512.png",
+      "src": "./IMG_b239be05-8ca7-435f-ac15-77ec8644e345.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
