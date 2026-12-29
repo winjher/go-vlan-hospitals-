@@ -1,10 +1,10 @@
-const CACHE_NAME = 'go-response-school';
+const CACHE_NAME = 'go-hospital';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
   './manifest.json',
-  './icons/icon-192.png',
-  './icons/icon-512.png'
+  './IMG_b239be05-8ca7-435f-ac15-77ec8644e345.png',
+  './icon-512.png'
 ];
 
 // 1. Install: cache core static files
