@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LepVisionNet Hospital — Drag &amp; Drop VLAN Switch Builder &amp; Packet Simulation</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            brand: {
+              maroon: '#0B132B',
+              maroonDark: '#1C2541',
+              accent: '#733b37',
+              blush: '#f7e6e4',
+              canvas: '#fcfaf9',
+              ink: '#241c1b',
+              muted: '#6b5e5c',
+              border: '#e5d8d6',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    :root {
+      --bg-canvas: #fcfaf9;
+      --bg-surface: #ffffff;
+      --bg-blush: #f7e6e4;
+      --text-ink: #241c1b;
+      --text-muted: #6b5e5c;
+      --border-color: #e5d8d6;
+      --scroll-track: #f5efee;
+      --scroll-thumb: #cbbab7;
+    }
+    html.dark {
+      --bg-canvas: #0b1120;
+      --bg-surface: #131c31;
+      --bg-blush: #1e293b;
+      --text-ink: #f1f5f9;
+      --text-muted: #94a3b8;
+      --border-color: #293548;
+      --scroll-track: #0f172a;
+      --scroll-thumb: #334155;
+    }
+
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background-color: var(--bg-canvas);
+      color: var(--text-ink);
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    html.dark .bg-white { background-color: var(--bg-surface) !important; color: var(--text-ink); }
+    html.dark .bg-brand-canvas { background-color: var(--bg-canvas) !important; }
+    html.dark .bg-brand-blush,
+    html.dark .bg-brand-blush\/70,
+    html.dark .bg-brand-blush\/50 { background-color: var(--bg-blush) !important; }
+    html.dark .text-brand-ink { color: var(--text-ink) !important; }
+    html.dark .text-brand-muted { color: var(--text-muted) !important; }
+    html.dark .text-brand-maroon { color: #e2e8f0 !important; }
+    html.dark .text-brand-accent { color: #fda4af !important; }
+    html.dark .border-brand-border,
+    html.dark .border-brand-border\/70 { border-color: var(--border-color) !important; }
+    html.dark .bg-slate-50,
+    html.dark .bg-slate-100 { background-color: #1e293b !important; color: #f1f5f9 !important; }
+    html.dark input,
+    html.dark select,
+    html.dark textarea {
+      background-color: #0f172a !important;
+      color: #f8fafc !important;
+      border-color: #334155 !important;
+    }
+
+    /* LepVisionNet-style Packet Row Colors */
+    .pkt-tcp { background-color: #e7e6ff; color: #1e1b4b; }
+    .pkt-udp { background-color: #daeeff; color: #0c4a6e; }
+    .pkt-http { background-color: #e4ffc7; color: #14532d; }
+    .pkt-dns { background-color: #d6f0ff; color: #082f49; }
+    .pkt-icmp { background-color: #fce0ff; color: #4a044e; }
+    .pkt-arp { background-color: #faf0d7; color: #451a03; }
+    .pkt-tls { background-color: #e8e2ff; color: #2e1065; }
+    .pkt-vlan { background-color: #cffafe; color: #164e63; }
+    .pkt-drop { background-color: #fee2e2; color: #7f1d1d; }
+
+    html.dark .pkt-tcp { background-color: #1e1b4b; color: #e0e7ff; }
+    html.dark .pkt-udp { background-color: #0c2d48; color: #bae6fd; }
+    html.dark .pkt-http { background-color: #14361d; color: #bbf7d0; }
+    html.dark .pkt-dns { background-color: #082f49; color: #e0f2fe; }
+    html.dark .pkt-icmp { background-color: #3b0764; color: #f5d0fe; }
+    html.dark .pkt-arp { background-color: #422006; color: #fef3c7; }
+    html.dark .pkt-tls { background-color: #2e1065; color: #ddd6fe; }
+    html.dark .pkt-vlan { background-color: #083344; color: #a5f3fc; }
+    html.dark .pkt-drop { background-color: #450a0a; color: #fecaca; }
+
+    .pkt-selected {
+      outline: 2px solid #0B132B;
+      outline-offset: -2px;
+      font-weight: 600;
+    }
+    html.dark .pkt-selected { outline: 2px solid #38bdf8; }
+
+    .drop-active {
+      outline: 3px dashed #06b6d4;
+      outline-offset: -3px;
+      background-color: rgba(6, 182, 212, 0.08) !important;
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: var(--scroll-track); }
+    ::-webkit-scrollbar-thumb { background: var(--scroll-thumb); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #0B132B; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-brand-canvas text-brand-ink">
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed top-4 right-4 z-[9999] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Top Header -->
+  <header class="bg-brand-maroon text-white shadow-md sticky top-0 z-50">
+    <div class="max-w-[1600px] mx-auto px-4 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-cyan-500/20 border border-cyan-300/40 flex items-center justify-center text-lg flex-shrink-0">🏥</div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="font-bold text-base sm:text-lg tracking-tight leading-none truncate">LepVisionNet Hospital VLAN Lab</h1>
+            <span class="hidden md:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-cyan-400/20 text-cyan-200 border border-cyan-300/30">
+              802.1Q Switch Builder
+            </span>
+            <span id="capture-live-badge" class="hidden items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-400 text-emerald-950 animate-pulse">
+              ● CAPTURING
+            </span>
+          </div>
+          <p class="text-[11px] text-white/80 truncate mt-0.5">Drag &amp; Drop Hospital Devices into VLAN Switch Ports + Automatic Packet Capture</p>
+        </div>
+      </div>
+
+      <!-- Desktop Navigation -->
+      <nav class="hidden lg:flex items-center bg-black/20 p-1 rounded-xl border border-white/10">
+        <button id="nav-vlan-btn" type="button" onclick="switchView('vlan')" class="px-3.5 py-1.5 rounded-lg text-sm font-semibold transition flex items-center gap-1.5 bg-white text-brand-maroon shadow-sm">
+          <span>🔀</span> VLAN Builder
+        </button>
+        <button id="nav-capture-btn" type="button" onclick="switchView('capture')" class="px-3.5 py-1.5 rounded-lg text-sm font-semibold transition flex items-center gap-1.5 text-white/90 hover:bg-white/10">
+          <span>🦋</span> Capture
+          <span id="nav-pkt-count" class="px-1.5 py-0.2 rounded-full text-[11px] bg-brand-maroon/10 text-brand-maroon">0</span>
+        </button>
+        <button id="nav-cli-btn" type="button" onclick="switchView('cli')" class="px-3.5 py-1.5 rounded-lg text-sm font-semibold transition flex items-center gap-1.5 text-white/90 hover:bg-white/10">
+          <span>💻</span> Switch CLI
+        </button>
+        <button id="nav-analytics-btn" type="button" onclick="switchView('analytics')" class="px-3.5 py-1.5 rounded-lg text-sm font-semibold transition flex items-center gap-1.5 text-white/90 hover:bg-white/10">
+          <span>📊</span> Statistics
+        </button>
+      </nav>
+
+      <!-- Right Controls -->
+      <div class="flex items-center gap-2 flex-shrink-0">
+        <button id="theme-toggle-btn" type="button" onclick="toggleTheme()" aria-label="Toggle Light/Dark Mode" class="p-2 rounded-full bg-white/15 hover:bg-white/25 border border-white/15 transition text-sm leading-none flex items-center justify-center">
+          <span id="theme-toggle-icon">🌙</span>
+        </button>
+        <button id="btn-header-toggle" type="button" onclick="toggleAutoCapture()" class="text-xs font-bold px-3 py-1.5 rounded-full bg-emerald-500 hover:bg-emerald-600 text-white shadow-sm transition flex items-center gap-1.5">
+          <span id="capture-btn-label">Start Capture</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 flex flex-col">
+
+    <!-- VIEW 1: DRAG & DROP HOSPITAL VLAN SWITCH BUILDER -->
+    <section id="view-vlan" class="flex-1 max-w-[1600px] w-full mx-auto p-4 sm:p-5 space-y-4">
+      <!-- Hospital VLAN Legend & Quick Actions -->
+      <div class="bg-white rounded-2xl border border-brand-border p-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-extrabold uppercase tracking-wider text-brand-maroon mr-1">Hospital VLANs:</span>
+          <span class="px-2.5 py-1 rounded-full text-xs font-mono font-bold bg-rose-100 text-rose-900 border border-rose-300">VLAN 10 • ICU / EHR</span>
+          <span class="px-2.5 py-1 rounded-full text-xs font-mono font-bold bg-sky-100 text-sky-900 border border-sky-300">VLAN 20 • Radiology / PACS</span>
+          <span class="px-2.5 py-1 rounded-full text-xs font-mono font-bold bg-amber-100 text-amber-900 border border-amber-300">VLAN 30 • VoIP / Nurse Call</span>
+          <span class="px-2.5 py-1 rounded-full text-xs font-mono font-bold bg-emerald-100 text-emerald-900 border border-emerald-300">VLAN 40 • Pharmacy / Lab</span>
+          <span class="px-2.5 py-1 rounded-full text-xs font-mono font-bold bg-purple-100 text-purple-900 border border-purple-300">VLAN 99 • Guest Wi-Fi</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <label class="flex items-center gap-1.5 text-xs font-semibold bg-brand-canvas border border-brand-border rounded-xl px-3 py-1.5 cursor-pointer">
+            <input id="router-on-stick-toggle" type="checkbox" checked onchange="renderTopologyCanvas()" class="rounded accent-brand-maroon" />
+            <span>Router-on-a-Stick (Inter-VLAN)</span>
+          </label>
+          <button type="button" onclick="loadHospitalPreset()" class="px-3 py-1.5 rounded-xl bg-brand-blush text-brand-accent text-xs font-bold hover:bg-brand-maroon hover:text-white transition">Load Hospital Preset</button>
+          <button type="button" onclick="resetPorts()" class="px-3 py-1.5 rounded-xl bg-slate-100 text-brand-maroon text-xs font-bold hover:bg-slate-200 transition">Reset Ports</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+        <!-- Left: Draggable Hospital Device Palette -->
+        <aside class="xl:col-span-3 bg-white rounded-2xl border border-brand-border p-4 space-y-3">
+          <div>
+            <h2 class="text-sm font-extrabold text-brand-maroon">1. Drag Hospital Devices</h2>
+            <p class="text-[11px] text-brand-muted">Drag any device onto a Switch Port (Fa0/1–Fa0/8) to assign &amp; cable it.</p>
+          </div>
+
+          <div id="device-palette" class="space-y-2"></div>
+
+          <div class="pt-3 border-t border-brand-border space-y-2">
+            <div class="text-xs font-bold text-brand-maroon">2. Test Connectivity (Ping / Packet)</div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[10px] font-bold uppercase text-brand-muted mb-1">Source Port</label>
+                <select id="test-src-port" class="w-full text-xs font-mono bg-brand-canvas border border-brand-border rounded-lg px-2 py-1.5"></select>
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold uppercase text-brand-muted mb-1">Target Port</label>
+                <select id="test-dst-port" class="w-full text-xs font-mono bg-brand-canvas border border-brand-border rounded-lg px-2 py-1.5"></select>
+              </div>
+            </div>
+            <button type="button" onclick="sendTestPacket()" class="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">
+              ▶ Send Hospital Packet &amp; Capture
+            </button>
+            <div id="test-result-banner" class="text-[11px] font-mono p-2.5 rounded-xl bg-brand-canvas border border-brand-border text-brand-muted">
+              Ready to test same-VLAN switching or Router-on-a-Stick routing.
+            </div>
+          </div>
+        </aside>
+
+        <!-- Center & Right: Core Switch Port Matrix + Visual Topology -->
+        <div class="xl:col-span-9 space-y-4">
+          <!-- Switch Chassis -->
+          <div class="bg-white rounded-2xl border border-brand-border shadow-sm overflow-hidden">
+            <div class="bg-brand-maroon text-white px-5 py-3 flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded bg-cyan-400/20 text-cyan-200 font-mono text-xs font-bold">SW-HOSP-CORE-01</span>
+                <span class="text-sm font-bold">8-Port 802.1Q Managed Switch (Drop Zones)</span>
+              </div>
+              <span class="text-[11px] text-cyan-200 font-mono">Gi0/1 Trunk → RTR-STICK</span>
+            </div>
+
+            <div id="switch-ports-grid" class="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+          </div>
+
+          <!-- Live Visual Topology & Traffic Animation -->
+          <div class="bg-white rounded-2xl border border-brand-border shadow-sm overflow-hidden">
+            <div class="px-5 py-3 border-b border-brand-border flex items-center justify-between bg-brand-canvas">
+              <div>
+                <h3 class="text-sm font-bold text-brand-maroon">Live Hospital VLAN Topology</h3>
+                <p class="text-[11px] text-brand-muted">Shows active port VLANs, trunk link, and animated packet forwarding / ACL drops.</p>
+              </div>
+              <span id="topology-status" class="text-[11px] font-mono font-bold text-emerald-700">Idle</span>
+            </div>
+            <div class="p-3 overflow-x-auto">
+              <svg id="topology-svg" viewBox="0 0 920 270" class="w-full h-auto min-w-[680px] rounded-xl bg-slate-950 border border-slate-800"></svg>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: LEPVISIONNET PACKET CAPTURE -->
+    <section id="view-capture" class="hidden flex-1 flex flex-col lg:h-[calc(100vh-4rem)] overflow-hidden">
+      <div class="bg-white border-b border-brand-border px-4 py-2.5 flex flex-wrap items-center gap-2">
+        <div class="flex-1 min-w-[240px] flex items-center bg-brand-canvas border-2 border-brand-border focus-within:border-emerald-500 rounded-lg px-2.5 py-1.5" id="display-filter-box">
+          <span class="text-[11px] font-bold text-brand-muted mr-2">Display Filter:</span>
+          <input id="display-filter-input" type="text" oninput="applyDisplayFilter()" placeholder="e.g., vlan.id == 10, drop, icmp, tcp, arp" class="flex-1 font-mono text-xs bg-transparent outline-none" />
+        </div>
+        <button type="button" onclick="setQuickFilter('')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 text-xs font-mono font-bold">All</button>
+        <button type="button" onclick="setQuickFilter('vlan.id == 10')" class="px-2.5 py-1.5 rounded-lg bg-rose-100 text-rose-900 text-xs font-mono font-bold">VLAN 10</button>
+        <button type="button" onclick="setQuickFilter('vlan.id == 20')" class="px-2.5 py-1.5 rounded-lg bg-sky-100 text-sky-900 text-xs font-mono font-bold">VLAN 20</button>
+        <button type="button" onclick="setQuickFilter('drop')" class="px-2.5 py-1.5 rounded-lg bg-red-100 text-red-900 text-xs font-mono font-bold">Drops</button>
+        <button type="button" onclick="clearCapture()" class="px-2.5 py-1.5 rounded-lg bg-brand-canvas border border-brand-border text-red-700 text-xs font-bold">Clear</button>
+      </div>
+
+      <div class="flex-1 flex flex-col min-h-0 overflow-hidden">
+        <div class="flex-1 overflow-auto bg-white border-b-2 border-brand-border">
+          <table class="w-full text-left border-collapse font-mono text-[11px]">
+            <thead class="sticky top-0 z-10 bg-slate-100 text-brand-ink border-b border-brand-border">
+              <tr>
+                <th class="px-2.5 py-1.5 w-14">No.</th>
+                <th class="px-2.5 py-1.5 w-20">Time</th>
+                <th class="px-2.5 py-1.5 w-16">VLAN</th>
+                <th class="px-2.5 py-1.5 w-32">Source</th>
+                <th class="px-2.5 py-1.5 w-32">Destination</th>
+                <th class="px-2.5 py-1.5 w-20">Protocol</th>
+                <th class="px-2.5 py-1.5 w-16">Length</th>
+                <th class="px-2.5 py-1.5">Info</th>
+              </tr>
+            </thead>
+            <tbody id="packet-list-body"></tbody>
+          </table>
+        </div>
+
+        <div class="h-[230px] grid grid-cols-1 lg:grid-cols-2 bg-brand-canvas">
+          <div class="border-b lg:border-b-0 lg:border-r border-brand-border overflow-auto p-3 font-mono text-[11px] bg-white">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-brand-maroon mb-2 pb-1 border-b border-brand-border font-sans">802.1Q Frame Details</div>
+            <div id="packet-details-tree" class="space-y-1">Select a packet to inspect its 802.1Q tag and routing path.</div>
+          </div>
+          <div class="overflow-auto p-3 font-mono text-[11px] bg-white">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-brand-maroon mb-2 pb-1 border-b border-brand-border font-sans">Packet Bytes (Hex &amp; ASCII)</div>
+            <pre id="packet-bytes-dump" class="leading-relaxed whitespace-pre text-[11px]">No packet selected.</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: AUTO-GENERATED IOS-STYLE SWITCH CLI -->
+    <section id="view-cli" class="hidden flex-1 max-w-5xl w-full mx-auto p-4 sm:p-6 space-y-4">
+      <div class="bg-white rounded-2xl border border-brand-border shadow-sm overflow-hidden">
+        <div class="bg-brand-maroon text-white px-5 py-4 flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-lg font-bold">Generated Switch VLAN Configuration (IOS-Style)</h2>
+            <p class="text-xs text-cyan-200">Automatically synced with your drag-and-drop port assignments.</p>
+          </div>
+          <button type="button" onclick="copyCliConfig()" class="px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold">Copy Config</button>
+        </div>
+        <pre id="cli-output" class="p-5 bg-slate-950 text-emerald-300 font-mono text-xs overflow-x-auto leading-relaxed"></pre>
+      </div>
+    </section>
+
+    <!-- VIEW 4: ANALYTICS -->
+    <section id="view-analytics" class="hidden flex-1 max-w-5xl w-full mx-auto p-4 sm:p-6">
+      <div class="bg-white rounded-2xl border border-brand-border p-5 grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="rounded-2xl border border-brand-border p-4">
+          <h3 class="text-xs font-bold uppercase text-brand-maroon mb-3">Packets by VLAN</h3>
+          <div class="relative h-64"><canvas id="chart-vlan"></canvas></div>
+        </div>
+        <div class="rounded-2xl border border-brand-border p-4">
+          <h3 class="text-xs font-bold uppercase text-brand-maroon mb-3">Forwarded vs. Dropped</h3>
+          <div class="relative h-64"><canvas id="chart-status"></canvas></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // ======================================================
+    // 0. THEME & TOAST
+    // ======================================================
+    function escapeHtml(v) {
+      return String(v ?? '')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    function applyTheme(theme) {
+      const isDark = theme === 'dark';
+      document.documentElement.classList.toggle('dark', isDark);
+      document.getElementById('theme-toggle-icon').textContent = isDark ? '☀️' : '🌙';
+      try { localStorage.setItem('lep_hosp_theme', isDark ? 'dark' : 'light'); } catch (_) {}
+      if (vlanChart || statusChart) renderAnalytics();
+    }
+
+    function toggleTheme() {
+      applyTheme(document.documentElement.classList.contains('dark') ? 'light' : 'dark');
+    }
+
+    (function initTheme() {
+      try {
+        if (localStorage.getItem('lep_hosp_theme') === 'dark') document.documentElement.classList.add('dark');
+      } catch (_) {}
+    })();
+
+    function showToast(msg, type = 'info') {
+      const colors = {
+        success: 'bg-emerald-900 text-white border-emerald-700',
+        warning: 'bg-amber-900 text-white border-amber-700',
+        error: 'bg-red-900 text-white border-red-700',
+        info: 'bg-brand-maroon text-white border-slate-700'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl border shadow-lg text-xs font-semibold ${colors[type] || colors.info}`;
+      el.textContent = msg;
+      document.getElementById('toast-container').appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 2600);
+    }
+
+    // ======================================================
+    // 1. HOSPITAL VLAN & DEVICE CATALOG
+    // ======================================================
+    const VLANS = {
+      10: { name: 'ICU_EHR', color: '#e11d48', subnet: '10.10.10.' },
+      20: { name: 'RADIOLOGY_PACS', color: '#0284c7', subnet: '10.10.20.' },
+      30: { name: 'VOIP_NURSECALL', color: '#d97706', subnet: '10.10.30.' },
+      40: { name: 'PHARMACY_LAB', color: '#059669', subnet: '10.10.40.' },
+      99: { name: 'GUEST_WIFI', color: '#7c3aed', subnet: '10.10.99.' }
+    };
+
+    const DEVICE_CATALOG = [
+      { type: 'icu-monitor', label: 'ICU Bedside Monitor', icon: '💓', defaultVlan: 10, proto: 'TCP' },
+      { type: 'ehr-pc', label: 'Nurse EHR Workstation', icon: '🖥️', defaultVlan: 10, proto: 'HTTP' },
+      { type: 'pacs-ct', label: 'CT / MRI PACS Scanner', icon: '🩻', defaultVlan: 20, proto: 'TLS' },
+      { type: 'voip-phone', label: 'Ward VoIP Phone', icon: '📞', defaultVlan: 30, proto: 'UDP' },
+      { type: 'lab-analyzer', label: 'Lab Analyzer / Dispense', icon: '🧪', defaultVlan: 40, proto: 'TCP' },
+      { type: 'guest-ap', label: 'Lobby Guest Wi-Fi AP', icon: '📶', defaultVlan: 99, proto: 'DNS' }
+    ];
+
+    let ports = Array.from({ length: 8 }, (_, i) => ({
+      id: i + 1,
+      name: `Fa0/${i + 1}`,
+      vlan: 10,
+      device: null
+    }));
+
+    let packets = [];
+    let filteredPackets = [];
+    let selectedPacketNo = null;
+    let captureTimer = null;
+    let startTimeMs = Date.now();
+    let vlanChart = null, statusChart = null;
+    let draggedDeviceType = null;
+
+    // ======================================================
+    // 2. RENDER PALETTE, PORTS, CLI & TOPOLOGY
+    // ======================================================
+    function renderPalette() {
+      document.getElementById('device-palette').innerHTML = DEVICE_CATALOG.map(d => `
+        <div draggable="true"
+             ondragstart="draggedDeviceType='${d.type}';"
+             class="flex items-center justify-between p-2.5 rounded-xl border border-brand-border bg-brand-canvas hover:border-brand-maroon cursor-grab active:cursor-grabbing transition select-none">
+          <div class="flex items-center gap-2.5">
+            <span class="text-xl">${d.icon}</span>
+            <div>
+              <div class="text-xs font-bold">${escapeHtml(d.label)}</div>
+              <div class="text-[10px] font-mono text-brand-muted">Suggested VLAN ${d.defaultVlan} • ${d.proto}</div>
+            </div>
+          </div>
+          <span class="text-xs text-brand-muted">⋮⋮</span>
+        </div>
+      `).join('');
+    }
+
+    function renderPorts() {
+      const grid = document.getElementById('switch-ports-grid');
+      grid.innerHTML = ports.map(p => {
+        const vInfo = VLANS[p.vlan] || VLANS[10];
+        const devHtml = p.device
+          ? `<div class="mt-2 p-2 rounded-lg bg-brand-canvas border border-brand-border flex items-center justify-between gap-2">
+               <div class="min-w-0">
+                 <div class="text-xs font-bold truncate">${p.device.icon} ${escapeHtml(p.device.label)}</div>
+                 <div class="text-[10px] font-mono text-brand-muted">${escapeHtml(p.device.ip)}</div>
+               </div>
+               <button type="button" onclick="unplugPort(${p.id})" class="text-[10px] px-1.5 py-0.5 rounded bg-red-100 text-red-800 font-bold hover:bg-red-200">✕</button>
+             </div>`
+          : `<div class="mt-2 p-3 rounded-lg border-2 border-dashed border-brand-border text-center text-[10px] font-semibold text-brand-muted">
+               Drop hospital device here
+             </div>`;
+
+        return `<div data-port-id="${p.id}"
+                     ondragover="event.preventDefault(); this.classList.add('drop-active');"
+                     ondragleave="this.classList.remove('drop-active');"
+                     ondrop="event.preventDefault(); this.classList.remove('drop-active'); handleDropOnPort(${p.id});"
+                     class="rounded-xl border-2 p-3 bg-white transition" style="border-color:${vInfo.color}40;">
+          <div class="flex items-center justify-between gap-1">
+            <span class="font-mono text-xs font-extrabold text-brand-maroon">${p.name}</span>
+            <select onchange="changePortVlan(${p.id}, Number(this.value))" class="text-[10px] font-mono font-bold rounded px-1.5 py-0.5 border border-brand-border">
+              ${Object.entries(VLANS).map(([vid, v]) => `<option value="${vid}" ${Number(vid) === p.vlan ? 'selected' : ''}>VLAN ${vid}</option>`).join('')}
+            </select>
+          </div>
+          <div class="mt-1 flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full" style="background:${vInfo.color};"></span>
+            <span class="text-[10px] font-mono font-semibold text-brand-muted">${vInfo.name}</span>
+          </div>
+          ${devHtml}
+        </div>`;
+      }).join('');
+
+      syncTestPortSelectors();
+      renderCliConfig();
+      renderTopologyCanvas();
+    }
+
+    function syncTestPortSelectors() {
+      const activePorts = ports.filter(p => p.device);
+      const opts = activePorts.length
+        ? activePorts.map(p => `<option value="${p.id}">${p.name} • VLAN ${p.vlan} (${p.device.label})</option>`).join('')
+        : '<option value="">No devices connected</option>';
+      const srcSel = document.getElementById('test-src-port');
+      const dstSel = document.getElementById('test-dst-port');
+      const prevSrc = srcSel.value;
+      const prevDst = dstSel.value;
+      srcSel.innerHTML = opts;
+      dstSel.innerHTML = opts;
+      if (activePorts.some(p => String(p.id) === prevSrc)) srcSel.value = prevSrc;
+      if (activePorts.some(p => String(p.id) === prevDst)) dstSel.value = prevDst;
+      else if (activePorts.length > 1) dstSel.selectedIndex = 1;
+    }
+
+    function handleDropOnPort(portId) {
+      const spec = DEVICE_CATALOG.find(d => d.type === draggedDeviceType);
+      if (!spec) return;
+      const port = ports.find(p => p.id === portId);
+      if (!port) return;
+      port.vlan = spec.defaultVlan;
+      const sub = VLANS[spec.defaultVlan].subnet;
+      port.device = {
+        ...spec,
+        ip: `${sub}${10 + port.id}`
+      };
+      draggedDeviceType = null;
+      renderPorts();
+      showToast(`Connected ${spec.label} to ${port.name} (VLAN ${port.vlan}).`, 'success');
+    }
+
+    function unplugPort(portId) {
+      const port = ports.find(p => p.id === portId);
+      if (!port) return;
+      port.device = null;
+      renderPorts();
+    }
+
+    function changePortVlan(portId, vlanId) {
+      const port = ports.find(p => p.id === portId);
+      if (!port) return;
+      port.vlan = vlanId;
+      if (port.device) {
+        port.device.ip = `${VLANS[vlanId].subnet}${10 + port.id}`;
+      }
+      renderPorts();
+    }
+
+    function resetPorts() {
+      ports.forEach(p => { p.device = null; p.vlan = 10; });
+      renderPorts();
+      showToast('All switch ports reset.', 'info');
+    }
+
+    function loadHospitalPreset() {
+      const preset = [
+        { vlan: 10, type: 'icu-monitor' },
+        { vlan: 10, type: 'ehr-pc' },
+        { vlan: 20, type: 'pacs-ct' },
+        { vlan: 30, type: 'voip-phone' },
+        { vlan: 40, type: 'lab-analyzer' },
+        { vlan: 99, type: 'guest-ap' },
+        { vlan: 10, type: 'ehr-pc' },
+        { vlan: 20, type: 'pacs-ct' }
+      ];
+      ports.forEach((p, idx) => {
+        const item = preset[idx];
+        const spec = DEVICE_CATALOG.find(d => d.type === item.type);
+        p.vlan = item.vlan;
+        p.device = { ...spec, ip: `${VLANS[item.vlan].subnet}${10 + p.id}` };
+      });
+      renderPorts();
+      showToast('Loaded hospital VLAN preset across Fa0/1–Fa0/8.', 'success');
+    }
+
+    function renderCliConfig() {
+      const lines = [
+        'enable',
+        'configure terminal',
+        'hostname SW-HOSP-CORE-01',
+        '!'
+      ];
+      Object.entries(VLANS).forEach(([vid, v]) => {
+        lines.push(`vlan ${vid}`, ` name ${v.name}`, '!');
+      });
+      ports.forEach(p => {
+        lines.push(
+          `interface ${p.name}`,
+          ` description ${p.device ? p.device.label : 'UNUSED_HOSPITAL_PORT'}`,
+          ' switchport mode access',
+          ` switchport access vlan ${p.vlan}`,
+          p.device ? ' no shutdown' : ' shutdown',
+          '!'
+        );
+      });
+      lines.push(
+        'interface GigabitEthernet0/1',
+        ' description TRUNK_TO_HOSPITAL_ROUTER',
+        ' switchport trunk encapsulation dot1q',
+        ' switchport mode trunk',
+        ' switchport trunk allowed vlan 10,20,30,40,99',
+        '!'
+      );
+      document.getElementById('cli-output').textContent = lines.join('\n');
+    }
+
+    function copyCliConfig() {
+      const text = document.getElementById('cli-output').textContent;
+      navigator.clipboard?.writeText(text).then(() => showToast('CLI configuration copied.', 'success'));
+    }
+
+    // ======================================================
+    // 3. TOPOLOGY SVG & PACKET SIMULATION
+    // ======================================================
+    function renderTopologyCanvas(highlight = null) {
+      const svg = document.getElementById('topology-svg');
+      const routerOn = document.getElementById('router-on-stick-toggle').checked;
+
+      let content = `
+        <rect x="330" y="96" width="260" height="58" rx="12" fill="#0f172a" stroke="#38bdf8" stroke-width="2"/>
+        <text x="460" y="120" text-anchor="middle" fill="#f8fafc" font-family="JetBrains Mono" font-size="13" font-weight="700">SW-HOSP-CORE-01</text>
+        <text x="460" y="139" text-anchor="middle" fill="#94a3b8" font-family="JetBrains Mono" font-size="10">802.1Q VLAN Switch</text>
+      `;
+
+      if (routerOn) {
+        content += `
+          <line x1="460" y1="96" x2="460" y2="56" stroke="#38bdf8" stroke-width="3" stroke-dasharray="5,4"/>
+          <rect x="375" y="14" width="170" height="42" rx="10" fill="#1e293b" stroke="#22c55e" stroke-width="2"/>
+          <text x="460" y="33" text-anchor="middle" fill="#bbf7d0" font-family="JetBrains Mono" font-size="11" font-weight="700">RTR-STICK (Gi0/1.x)</text>
+          <text x="460" y="48" text-anchor="middle" fill="#94a3b8" font-family="JetBrains Mono" font-size="9">Inter-VLAN Routing</text>
+        `;
+      } else {
+        content += `<text x="460" y="42" text-anchor="middle" fill="#f87171" font-family="JetBrains Mono" font-size="11">Router-on-a-Stick OFF (Inter-VLAN Blocked)</text>`;
+      }
+
+      ports.forEach((p, i) => {
+        const x = 60 + i * 108;
+        const y = 220;
+        const vColor = VLANS[p.vlan]?.color || '#64748b';
+        const portAnchorX = 345 + i * 32;
+        const isSrc = highlight && highlight.srcId === p.id;
+        const isDst = highlight && highlight.dstId === p.id;
+        const stroke = isSrc ? '#facc15' : (isDst ? (highlight.dropped ? '#ef4444' : '#22c55e') : vColor);
+
+        content += `
+          <line x1="${x}" y1="${y - 22}" x2="${portAnchorX}" y2="154" stroke="${stroke}" stroke-width="${(isSrc || isDst) ? 3.5 : 2}"/>
+          <rect x="${x - 46}" y="${y - 22}" width="92" height="54" rx="8" fill="#111827" stroke="${stroke}" stroke-width="2"/>
+          <text x="${x}" y="${y - 5}" text-anchor="middle" fill="#f8fafc" font-family="JetBrains Mono" font-size="10" font-weight="700">${p.name} • V${p.vlan}</text>
+          <text x="${x}" y="${y + 12}" text-anchor="middle" fill="#cbd5e1" font-family="JetBrains Mono" font-size="9">${p.device ? p.device.icon + ' ' + p.device.ip.split('.')[3] : 'Empty'}</text>
+        `;
+      });
+
+      if (highlight && highlight.srcId && highlight.dstId) {
+        const x1 = 60 + (highlight.srcId - 1) * 108;
+        const x2 = 60 + (highlight.dstId - 1) * 108;
+        const color = highlight.dropped ? '#ef4444' : '#22c55e';
+        const midX = (x1 + x2) / 2;
+        const midY = highlight.crossVlan && routerOn ? 40 : 125;
+        content += `<circle cx="${midX}" cy="${midY}" r="9" fill="${color}"/>`;
+      }
+
+      svg.innerHTML = content;
+    }
+
+    function sendTestPacket() {
+      const srcId = Number(document.getElementById('test-src-port').value);
+      const dstId = Number(document.getElementById('test-dst-port').value);
+      const srcPort = ports.find(p => p.id === srcId);
+      const dstPort = ports.find(p => p.id === dstId);
+      if (!srcPort?.device || !dstPort?.device) {
+        showToast('Connect devices to both source and target ports first.', 'warning');
+        return;
+      }
+
+      const routerOn = document.getElementById('router-on-stick-toggle').checked;
+      const crossVlan = srcPort.vlan !== dstPort.vlan;
+      const dropped = crossVlan && !routerOn;
+
+      const statusEl = document.getElementById('test-result-banner');
+      const topStatus = document.getElementById('topology-status');
+
+      if (dropped) {
+        statusEl.className = 'text-[11px] font-mono p-2.5 rounded-xl bg-red-50 border border-red-300 text-red-900 font-semibold';
+        statusEl.textContent = `DROPPED: ${srcPort.name} (VLAN ${srcPort.vlan}) ✖ ${dstPort.name} (VLAN ${dstPort.vlan}) — Inter-VLAN routing disabled.`;
+        topStatus.textContent = 'Packet Dropped (VLAN Isolation)';
+        topStatus.className = 'text-[11px] font-mono font-bold text-red-600';
+      } else {
+        const mode = crossVlan ? 'Routed via Router-on-a-Stick' : 'Switched within VLAN ' + srcPort.vlan;
+        statusEl.className = 'text-[11px] font-mono p-2.5 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-900 font-semibold';
+        statusEl.textContent = `FORWARDED: ${srcPort.device.ip} → ${dstPort.device.ip} (${mode}).`;
+        topStatus.textContent = mode;
+        topStatus.className = 'text-[11px] font-mono font-bold text-emerald-700';
+      }
+
+      const no = packets.length + 1;
+      const pkt = {
+        no,
+        time: ((Date.now() - startTimeMs) / 1000).toFixed(4),
+        vlan: srcPort.vlan,
+        src: srcPort.device.ip,
+        dst: dstPort.device.ip,
+        protocol: dropped ? 'DROP' : srcPort.device.proto,
+        length: 84,
+        dropped,
+        path: `${srcPort.name} (V${srcPort.vlan}) → SW-HOSP-CORE-01 ${crossVlan ? (routerOn ? '→ RTR-STICK ' : '✖ ') : ''}→ ${dstPort.name} (V${dstPort.vlan})`,
+        info: dropped
+          ? `802.1Q Drop: Inter-VLAN blocked (${srcPort.name} V${srcPort.vlan} ✖ ${dstPort.name} V${dstPort.vlan})`
+          : `${srcPort.device.label} → ${dstPort.device.label} [${crossVlan ? '802.1Q Trunk Routed' : 'Access Switched'}]`
+      };
+      packets.push(pkt);
+      selectedPacketNo = no;
+      applyDisplayFilter();
+      renderTopologyCanvas({ srcId, dstId, crossVlan, dropped });
+    }
+
+    function toggleAutoCapture() {
+      const btn = document.getElementById('btn-header-toggle');
+      const lbl = document.getElementById('capture-btn-label');
+      const badge = document.getElementById('capture-live-badge');
+      if (captureTimer) {
+        clearInterval(captureTimer);
+        captureTimer = null;
+        lbl.textContent = 'Start Capture';
+        btn.className = 'text-xs font-bold px-3 py-1.5 rounded-full bg-emerald-500 hover:bg-emerald-600 text-white shadow-sm transition flex items-center gap-1.5';
+        badge.classList.add('hidden');
+        return;
+      }
+      captureTimer = setInterval(() => {
+        const active = ports.filter(p => p.device);
+        if (active.length < 2) return;
+        const a = active[Math.floor(Math.random() * active.length)];
+        const b = active[Math.floor(Math.random() * active.length)];
+        document.getElementById('test-src-port').value = a.id;
+        document.getElementById('test-dst-port').value = b.id;
+        sendTestPacket();
+      }, 1500);
+      lbl.textContent = 'Stop Capture';
+      btn.className = 'text-xs font-bold px-3 py-1.5 rounded-full bg-red-600 hover:bg-red-700 text-white shadow-sm transition flex items-center gap-1.5';
+      badge.classList.remove('hidden');
+    }
+
+    // ======================================================
+    // 4. CAPTURE TABLE, FILTERS & ANALYTICS
+    // ======================================================
+    function setQuickFilter(expr) {
+      document.getElementById('display-filter-input').value = expr;
+      applyDisplayFilter();
+    }
+
+    function applyDisplayFilter() {
+      const expr = (document.getElementById('display-filter-input')?.value || '').trim().toLowerCase();
+      filteredPackets = packets.filter(p => {
+        if (!expr) return true;
+        if (expr === 'drop') return p.dropped;
+        if (expr.startsWith('vlan.id ==')) return p.vlan === Number(expr.split('==')[1].trim());
+        return `${p.protocol} ${p.src} ${p.dst} ${p.info} vlan ${p.vlan}`.toLowerCase().includes(expr);
+      });
+      document.getElementById('nav-pkt-count').textContent = packets.length;
+      renderPacketList();
+    }
+
+    function renderPacketList() {
+      const tbody = document.getElementById('packet-list-body');
+      if (!filteredPackets.length) {
+        tbody.innerHTML = `<tr><td colspan="8" class="px-4 py-8 text-center font-sans text-xs text-brand-muted">No packets captured yet. Use "Send Hospital Packet &amp; Capture" or Start Capture.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = filteredPackets.map(p => {
+        const cls = p.dropped ? 'pkt-drop' : (p.protocol === 'HTTP' ? 'pkt-http' : (p.protocol === 'TLS' ? 'pkt-tls' : (p.protocol === 'UDP' ? 'pkt-udp' : 'pkt-tcp')));
+        const sel = p.no === selectedPacketNo ? 'pkt-selected' : '';
+        return `<tr onclick="selectPacket(${p.no})" class="${cls} ${sel} border-b border-black/5 cursor-pointer">
+          <td class="px-2.5 py-1">${p.no}</td>
+          <td class="px-2.5 py-1">${p.time}</td>
+          <td class="px-2.5 py-1 font-bold">${p.vlan}</td>
+          <td class="px-2.5 py-1">${escapeHtml(p.src)}</td>
+          <td class="px-2.5 py-1">${escapeHtml(p.dst)}</td>
+          <td class="px-2.5 py-1 font-bold">${escapeHtml(p.protocol)}</td>
+          <td class="px-2.5 py-1">${p.length}</td>
+          <td class="px-2.5 py-1">${escapeHtml(p.info)}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    function selectPacket(no) {
+      selectedPacketNo = no;
+      const p = packets.find(x => x.no === no);
+      renderPacketList();
+      if (!p) return;
+      document.getElementById('packet-details-tree').innerHTML = `
+        <div><strong>Frame #${p.no}:</strong> ${escapeHtml(p.path)}</div>
+        <div><strong>802.1Q Tag:</strong> VLAN ID ${p.vlan} (${escapeHtml(VLANS[p.vlan]?.name || '')})</div>
+        <div><strong>Status:</strong> ${p.dropped ? 'Dropped by VLAN isolation' : 'Forwarded'}</div>
+      `;
+      document.getElementById('packet-bytes-dump').textContent = `0000   ff ff ff ff ff ff 00 1a 2b 3c 4d 5e 81 00 00 ${p.vlan.toString(16).padStart(2, '0')}   ........bcDE....`;
+    }
+
+    function clearCapture() {
+      packets = [];
+      filteredPackets = [];
+      selectedPacketNo = null;
+      applyDisplayFilter();
+    }
+
+    function renderAnalytics() {
+      const isDark = document.documentElement.classList.contains('dark');
+      const color = isDark ? '#e2e8f0' : '#241c1b';
+      const vKeys = Object.keys(VLANS);
+      const vCounts = vKeys.map(k => packets.filter(p => p.vlan === Number(k)).length);
+
+      if (vlanChart) vlanChart.destroy();
+      vlanChart = new Chart(document.getElementById('chart-vlan'), {
+        type: 'bar',
+        data: { labels: vKeys.map(k => `VLAN ${k}`), datasets: [{ label: 'Packets', data: vCounts, backgroundColor: vKeys.map(k => VLANS[k].color) }] },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color } } } }
+      });
+
+      const fwd = packets.filter(p => !p.dropped).length;
+      const drp = packets.filter(p => p.dropped).length;
+      if (statusChart) statusChart.destroy();
+      statusChart = new Chart(document.getElementById('chart-status'), {
+        type: 'doughnut',
+        data: { labels: ['Forwarded', 'Dropped'], datasets: [{ data: [fwd, drp], backgroundColor: ['#10b981', '#ef4444'] }] },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color } } } }
+      });
+    }
+
+    function switchView(view) {
+      ['vlan', 'capture', 'cli', 'analytics'].forEach(v => {
+        document.getElementById(`view-${v}`).classList.toggle('hidden', v !== view);
+        const btn = document.getElementById(`nav-${v}-btn`);
+        if (btn) {
+          btn.className = v === view
+            ? 'px-3.5 py-1.5 rounded-lg text-sm font-semibold transition flex items-center gap-1.5 bg-white text-brand-maroon shadow-sm'
+            : 'px-3.5 py-1.5 rounded-lg text-sm font-semibold transition flex items-center gap-1.5 text-white/90 hover:bg-white/10';
+        }
+      });
+      if (view === 'analytics') renderAnalytics();
+    }
+
+    // Init
+    renderPalette();
+    loadHospitalPreset();
+    applyDisplayFilter();
+  </script>
+</body>
+</html>
